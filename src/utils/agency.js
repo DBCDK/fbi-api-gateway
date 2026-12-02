@@ -27,6 +27,7 @@ const CULR_DATA_SYNC_BRANCH_IDS = [
   "820051", // Aalborg Universitetsbibliotek Esbjerg
   "820052", // Aalborg Universitetsbibliotek København
   "830080", // Det Kongelige Akademi - Bibliotek
+  "872050", // Støvring Gymnasium
   "872060", // Hjørring Gymnasium, STX og HF. Biblioteket
 
   "830380", // UCN Bibliotek, Mylius Erichsens Vej
