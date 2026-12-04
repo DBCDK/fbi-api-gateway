@@ -27,8 +27,14 @@ const CULR_DATA_SYNC_BRANCH_IDS = [
   "820051", // Aalborg Universitetsbibliotek Esbjerg
   "820052", // Aalborg Universitetsbibliotek København
   "830080", // Det Kongelige Akademi - Bibliotek
+
   "872050", // Støvring Gymnasium
   "872060", // Hjørring Gymnasium, STX og HF. Biblioteket
+  "873310", // Nørresundby Gymnasium og HF. Biblioteket
+  "872080", // Hasseris Gymnasium. Biblioteket
+  "872100", // Vesthimmerlands Gymnasium & HF. Biblioteket
+  "872340", // Frederikshavn Gymnasium. Gymnasiebiblioteket
+  "872090", // Brønderslev Gymnasium og HF. Biblioteket
 
   "830380", // UCN Bibliotek, Mylius Erichsens Vej
   "831000", // UCN Bibliotek, Skolevangen
@@ -36,11 +42,6 @@ const CULR_DATA_SYNC_BRANCH_IDS = [
   "860890", // UCN Bibliotek, Hobrovej
   "860893", // UCN Bibliotek, Sofiendalsvej
   "874350", // UCN Bibliotek, Lerpyttervej
-
-  "872340", // Frederikshavn Gymnasium. Gymnasiebiblioteket
-  "872090", // Brønderslev Gymnasium og HF. Biblioteket
-
-  "872100", // Vesthimmerlands Gymnasium & HF. Biblioteket
 
   "872520", // Aalborg Katedralskole. Biblioteket
 
