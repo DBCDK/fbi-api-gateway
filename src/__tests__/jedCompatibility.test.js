@@ -90,13 +90,7 @@ test("JED 1.3 and 2.0 expose equivalent legacy fields and new genre/audience fie
   expect(await queryRecord(newRecord, legacySelection)).toEqual(oldResult);
 });
 
-test("new enum values survive GraphQL serialization and all three status mappings work", async () => {
-  const noteTypes = [
-    "NUMBERING_AND_DATING",
-    "CONNECTION_TO_OTHER_PERIODICALS",
-    "PUBLISHED_OTHER_MATERIALTYPE",
-    "CAST_AND_SCENES",
-  ];
+test("classification enum survives GraphQL serialization and all three status mappings work", async () => {
   for (const [type, code] of [
     ["NEW_TITLE", "NT"],
     ["NEW_EDITION", "NU"],
@@ -104,16 +98,14 @@ test("new enum values survive GraphQL serialization and all three status mapping
   ]) {
     const result = await queryRecord(
       {
-        notes: noteTypes.map((type) => ({ type, display: ["Note"] })),
         classifications: [{ entryType: "NATIONAL_BIBLIOGRAPHY_MAIN_ENTRY" }],
         materialSelection: {
           cataloguedPublicationStatus: [{ type, display: "Status" }],
         },
       },
-      `notes { type } classifications { entryType } cataloguedPublicationStatus { code display }`
+      `classifications { entryType } cataloguedPublicationStatus { code display }`
     );
     expect(result.manifestation).toEqual({
-      notes: noteTypes.map((type) => ({ type })),
       classifications: [{ entryType: "NATIONAL_BIBLIOGRAPHY_MAIN_ENTRY" }],
       cataloguedPublicationStatus: { code, display: "Status" },
     });

@@ -88,7 +88,6 @@ export default {
 
   studiesoeg: {
     ...bibdk,
-    denyFields: [],
   },
 
   "fbs:system": {
