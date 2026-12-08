@@ -593,7 +593,7 @@ resolved by the API and cannot be supplied by the client.
 
 `loanedAtTimestamp` and `returnedAtTimestamp` accept RFC 3339 timestamps with
 an explicit timezone and up to three fractional second digits. Dates are derived
-in `Europe/Copenhagen`; any supplied date must match.
+in `Europe/Copenhagen`; any supplied date must match. Return time cannot precede borrowing time.
 
 When `dryRun` is true, identifiers, date ranges and material resolution are
 validated without storing loans.

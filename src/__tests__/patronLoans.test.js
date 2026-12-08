@@ -772,35 +772,60 @@ describe("Patron historical loans", () => {
     expect(serviceLoad).not.toHaveBeenCalled();
   });
 
-  test("add rejects an inverted historical date range", async () => {
-    const context = createAddContext(jest.fn());
+  test.each([
+    [
+      false,
+      {
+        loanedAt: new Date("2026-05-20T00:00:00Z"),
+        returnedAt: new Date("2026-05-01T00:00:00Z"),
+      },
+    ],
+    [
+      false,
+      {
+        loanedAtTimestamp: new Date("2026-07-01T14:00:00Z"),
+        returnedAtTimestamp: new Date("2026-07-01T08:00:00Z"),
+      },
+    ],
+    [
+      true,
+      {
+        loanedAtTimestamp: new Date("2026-07-01T14:00:00Z"),
+        returnedAtTimestamp: new Date("2026-07-01T08:00:00Z"),
+      },
+    ],
+  ])(
+    "add rejects an inverted historical date range (dryRun=%s)",
+    async (dryRun, dates) => {
+      const context = createAddContext(jest.fn());
 
-    await expect(
-      resolvers.PatronMutation.addHistoricalLoans(
-        null,
-        {
-          loans: [
-            {
-              materialId: "pid:1",
-              loanedAt: new Date("2026-05-20T00:00:00.000Z"),
-              returnedAt: new Date("2026-05-01T00:00:00.000Z"),
-            },
-          ],
-        },
-        context
-      )
-    ).resolves.toEqual({
-      status: "FAILED",
-      items: [
-        {
-          materialId: "pid:1",
-          materialIdType: "PID",
-          status: "INVALID_DATE_RANGE",
-        },
-      ],
-    });
-    expect(context.datasources.getLoader).not.toHaveBeenCalled();
-  });
+      await expect(
+        resolvers.PatronMutation.addHistoricalLoans(
+          null,
+          {
+            dryRun,
+            loans: [
+              {
+                materialId: "pid:1",
+                ...dates,
+              },
+            ],
+          },
+          context
+        )
+      ).resolves.toEqual({
+        status: "FAILED",
+        items: [
+          {
+            materialId: "pid:1",
+            materialIdType: "PID",
+            status: "INVALID_DATE_RANGE",
+          },
+        ],
+      });
+      expect(context.datasources.getLoader).not.toHaveBeenCalled();
+    }
+  );
 
   test("add accepts a missing loanedAt or returnedAt without a range check", async () => {
     const serviceLoad = jest.fn();

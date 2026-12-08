@@ -4353,12 +4353,12 @@ type Patron {
   currentLoans(orderBy: OrderLoansByEnum, status: PatronLoanStatusEnum, offset: Int, limit: PaginationLimitScalar): PatronCurrentLoans! @deprecated(reason: "@draft")
 
   """Retrieves historical loans stored in UserData."""
-  historicalLoans(filters: HistoricalLoanFilterInput, orderBy: OrderHistoricalLoansByEnum, offset: Int, limit: PaginationLimitScalar): PatronHistoricalLoans! @deprecated(reason: "@draft")
+  historicalLoans(filters: HistoricalLoanFilterInput, orderBy: OrderHistoricalLoansByEnum, offset: Int, limit: PaginationLimitScalar): PatronHistoricalLoans!
 
   """
   Retrieves consent for storing historical loans and whether the patron is old enough to change it.
   """
-  historicalLoanConsent: PatronHistoricalLoanConsent! @deprecated(reason: "@draft")
+  historicalLoanConsent: PatronHistoricalLoanConsent!
 }
 
 type PatronAccount {
@@ -4511,13 +4511,13 @@ type PatronMutation {
   Adds one or more manual historical loans for integration testing.
   Snapshot data is resolved by the gateway and cannot be supplied by the client.
   """
-  addHistoricalLoans(loans: [PatronHistoricalLoanInput!]!, dryRun: Boolean): AddHistoricalLoansResponse! @deprecated(reason: "@draft")
+  addHistoricalLoans(loans: [PatronHistoricalLoanInput!]!, dryRun: Boolean): AddHistoricalLoansResponse!
 
   """Deletes one or more historical loans by their public UserData IDs."""
-  deleteHistoricalLoans(ids: [String!]!, dryRun: Boolean): DeleteHistoricalLoansResponse! @deprecated(reason: "@draft")
+  deleteHistoricalLoans(ids: [String!]!, dryRun: Boolean): DeleteHistoricalLoansResponse!
 
   """Changes consent for storing historical loans."""
-  setHistoricalLoanConsent(consent: Boolean!, dryRun: Boolean): SetHistoricalLoanConsentResponse! @deprecated(reason: "@draft")
+  setHistoricalLoanConsent(consent: Boolean!, dryRun: Boolean): SetHistoricalLoanConsentResponse!
 }
 
 type Bookmarks {
@@ -4822,10 +4822,10 @@ type HistoricalLoan {
   """Precise return time in UTC, when known."""
   returnedAtTimestamp: DateTime
 
-  """Date on which the material was borrowed, when known."""
+  """Borrowing date in Europe/Copenhagen, when known."""
   loanedAt: Date
 
-  """Date on which the material was returned, when known."""
+  """Return date in Europe/Copenhagen, when known."""
   returnedAt: Date
 
   """
@@ -4849,13 +4849,11 @@ type HistoricalLoan {
 }
 
 input PatronHistoricalLoanInput {
-  """
-  RFC 3339 timestamp. If loanedAt is also supplied, its Copenhagen date must match.
-  """
+  """RFC 3339 timestamp. Must match supplied loanedAt in Europe/Copenhagen."""
   loanedAtTimestamp: HistoricalLoanTimestampScalar
 
   """
-  RFC 3339 timestamp. If returnedAt is also supplied, its Copenhagen date must match.
+  RFC 3339 timestamp. Must match supplied returnedAt in Europe/Copenhagen and cannot precede borrowing time.
   """
   returnedAtTimestamp: HistoricalLoanTimestampScalar
 
@@ -4868,13 +4866,13 @@ input PatronHistoricalLoanInput {
   materialId: String!
 
   """
-  Borrowing date in YYYY-MM-DD format, when known.
+  Borrowing date in Europe/Copenhagen (YYYY-MM-DD), when known.
   When both dates are supplied, this date cannot be after returnedAt.
   """
   loanedAt: Date
 
   """
-  Return date in YYYY-MM-DD format, when known.
+  Return date in Europe/Copenhagen (YYYY-MM-DD), when known.
   When both dates are supplied, this date cannot be before loanedAt.
   """
   returnedAt: Date

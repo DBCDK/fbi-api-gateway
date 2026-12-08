@@ -270,6 +270,12 @@ function normalizeHistoricalLoanInput(loan) {
 }
 
 function hasInvalidDateRange(loan) {
+  if (loan.loanedAtTimestamp && loan.returnedAtTimestamp) {
+    return (
+      new Date(loan.loanedAtTimestamp).getTime() >
+      new Date(loan.returnedAtTimestamp).getTime()
+    );
+  }
   return (
     loan.loanedAt !== null &&
     loan.returnedAt !== null &&
@@ -374,12 +380,12 @@ export const typeDef = `
           orderBy: OrderHistoricalLoansByEnum
           offset: Int
           limit: PaginationLimitScalar
-        ): PatronHistoricalLoans! @deprecated(reason: "@draft")
+        ): PatronHistoricalLoans!
 
         """
         Retrieves consent for storing historical loans and whether the patron is old enough to change it.
         """
-        historicalLoanConsent: PatronHistoricalLoanConsent! @deprecated(reason: "@draft")
+        historicalLoanConsent: PatronHistoricalLoanConsent!
     }
 
     extend type PatronMutation {
@@ -390,7 +396,7 @@ export const typeDef = `
         addHistoricalLoans(
           loans: [PatronHistoricalLoanInput!]!
           dryRun: Boolean
-        ): AddHistoricalLoansResponse! @deprecated(reason: "@draft")
+        ): AddHistoricalLoansResponse!
 
         """
         Deletes one or more historical loans by their public UserData IDs.
@@ -398,7 +404,7 @@ export const typeDef = `
         deleteHistoricalLoans(
           ids: [String!]!
           dryRun: Boolean
-        ): DeleteHistoricalLoansResponse! @deprecated(reason: "@draft")
+        ): DeleteHistoricalLoansResponse!
 
         """
         Changes consent for storing historical loans.
@@ -406,7 +412,7 @@ export const typeDef = `
         setHistoricalLoanConsent(
           consent: Boolean!
           dryRun: Boolean
-        ): SetHistoricalLoanConsentResponse! @deprecated(reason: "@draft")
+        ): SetHistoricalLoanConsentResponse!
     }
 
     type PatronCurrentLoans {
@@ -533,12 +539,12 @@ export const typeDef = `
         returnedAtTimestamp: DateTimeScalar
 
         """
-        Date on which the material was borrowed, when known.
+        Borrowing date in Europe/Copenhagen, when known.
         """
         loanedAt: DateScalar
 
         """
-        Date on which the material was returned, when known.
+        Return date in Europe/Copenhagen, when known.
         """
         returnedAt: DateScalar
 
@@ -565,10 +571,10 @@ export const typeDef = `
     }
 
     input PatronHistoricalLoanInput {
-        """RFC 3339 timestamp. If loanedAt is also supplied, its Copenhagen date must match."""
+        """RFC 3339 timestamp. Must match supplied loanedAt in Europe/Copenhagen."""
         loanedAtTimestamp: HistoricalLoanTimestampScalar
 
-        """RFC 3339 timestamp. If returnedAt is also supplied, its Copenhagen date must match."""
+        """RFC 3339 timestamp. Must match supplied returnedAt in Europe/Copenhagen and cannot precede borrowing time."""
         returnedAtTimestamp: HistoricalLoanTimestampScalar
 
         """
@@ -582,13 +588,13 @@ export const typeDef = `
         materialId: String!
 
         """
-        Borrowing date in YYYY-MM-DD format, when known.
+        Borrowing date in Europe/Copenhagen (YYYY-MM-DD), when known.
         When both dates are supplied, this date cannot be after returnedAt.
         """
         loanedAt: DateScalar
 
         """
-        Return date in YYYY-MM-DD format, when known.
+        Return date in Europe/Copenhagen (YYYY-MM-DD), when known.
         When both dates are supplied, this date cannot be before loanedAt.
         """
         returnedAt: DateScalar
