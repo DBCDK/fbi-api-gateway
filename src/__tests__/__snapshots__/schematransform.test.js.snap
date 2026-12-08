@@ -2638,7 +2638,7 @@ type Manifestation {
   Label data for printing labels for this manifestation.
   Returns null if no label data exists for the manifestation.
   """
-  labelData: ManifestationLabelData
+  labelData: ManifestationLabelData @deprecated(reason: "@draft")
 
   """
   A unique identifier for tracking user interactions with this manifestation. 
@@ -4353,12 +4353,12 @@ type Patron {
   currentLoans(orderBy: OrderLoansByEnum, status: PatronLoanStatusEnum, offset: Int, limit: PaginationLimitScalar): PatronCurrentLoans! @deprecated(reason: "@draft")
 
   """Retrieves historical loans stored in UserData."""
-  historicalLoans(offset: Int, limit: PaginationLimitScalar): PatronHistoricalLoans! @deprecated(reason: "@draft")
+  historicalLoans(filters: HistoricalLoanFilterInput, orderBy: OrderHistoricalLoansByEnum, offset: Int, limit: PaginationLimitScalar): PatronHistoricalLoans!
 
   """
   Retrieves consent for storing historical loans and whether the patron is old enough to change it.
   """
-  historicalLoanConsent: PatronHistoricalLoanConsent! @deprecated(reason: "@draft")
+  historicalLoanConsent: PatronHistoricalLoanConsent!
 }
 
 type PatronAccount {
@@ -4511,13 +4511,13 @@ type PatronMutation {
   Adds one or more manual historical loans for integration testing.
   Snapshot data is resolved by the gateway and cannot be supplied by the client.
   """
-  addHistoricalLoans(loans: [PatronHistoricalLoanInput!]!, dryRun: Boolean): AddHistoricalLoansResponse! @deprecated(reason: "@draft")
+  addHistoricalLoans(loans: [PatronHistoricalLoanInput!]!, dryRun: Boolean): AddHistoricalLoansResponse!
 
   """Deletes one or more historical loans by their public UserData IDs."""
-  deleteHistoricalLoans(ids: [String!]!, dryRun: Boolean): DeleteHistoricalLoansResponse! @deprecated(reason: "@draft")
+  deleteHistoricalLoans(ids: [String!]!, dryRun: Boolean): DeleteHistoricalLoansResponse!
 
   """Changes consent for storing historical loans."""
-  setHistoricalLoanConsent(consent: Boolean!, dryRun: Boolean): SetHistoricalLoanConsentResponse! @deprecated(reason: "@draft")
+  setHistoricalLoanConsent(consent: Boolean!, dryRun: Boolean): SetHistoricalLoanConsentResponse!
 }
 
 type Bookmarks {
@@ -4715,6 +4715,8 @@ enum BookmarksStatusEnum {
   UNKNOWN_ERROR
 }
 
+scalar HistoricalLoanTimestampScalar
+
 type PatronCurrentLoans {
   """The total number of current loans before filtering and pagination."""
   hitcount: Int!
@@ -4750,14 +4752,54 @@ type CurrentLoan {
 }
 
 type PatronHistoricalLoans {
-  """The total number of historical loans before pagination."""
+  """
+  Application counts fetched when this field is selected. Null when absent from UserData.
+  """
+  facets: [HistoricalLoanFacet!]
+
+  """The total number of matching historical loans before pagination."""
   hitcount: Int!
 
   """The overall status of the historical-loan lookup."""
   status: PatronLoansOverallStatusEnum!
 
-  """Historical loans in UserData service order."""
+  """
+  Historical loans in the requested order; defaults to RETURNEDAT_DESC.
+  Missing sort values are placed last.
+  """
   items: [HistoricalLoan!]!
+}
+
+type HistoricalLoanFacet {
+  name: String!
+  values: [HistoricalLoanFacetValue!]!
+}
+
+type HistoricalLoanFacetValue {
+  """Application code used with the applications filter."""
+  key: String!
+
+  """
+  Number of loans before pagination, respecting workId but ignoring the applications filter.
+  """
+  score: Int!
+}
+
+input HistoricalLoanFilterInput {
+  """Application codes to include. Omit for all applications."""
+  applications: [String!]
+
+  """Return every loan associated with this work, without deduplication."""
+  workId: String
+}
+
+enum OrderHistoricalLoansByEnum {
+  TITLE_ASC
+  TITLE_DESC
+  CREATOR_ASC
+  CREATOR_DESC
+  RETURNEDAT_ASC
+  RETURNEDAT_DESC
 }
 
 type HistoricalLoan {
@@ -4766,10 +4808,24 @@ type HistoricalLoan {
   """
   id: String!
 
-  """Date on which the material was borrowed, when known."""
+  """
+  Original material identifier, even when the material can no longer be resolved.
+  """
+  materialId: String
+
+  """The application associated with the historical loan, when known."""
+  application: String
+
+  """Precise borrowing time in UTC, when known."""
+  loanedAtTimestamp: DateTime
+
+  """Precise return time in UTC, when known."""
+  returnedAtTimestamp: DateTime
+
+  """Borrowing date in Europe/Copenhagen, when known."""
   loanedAt: Date
 
-  """Date on which the material was returned, when known."""
+  """Return date in Europe/Copenhagen, when known."""
   returnedAt: Date
 
   """
@@ -4793,6 +4849,14 @@ type HistoricalLoan {
 }
 
 input PatronHistoricalLoanInput {
+  """RFC 3339 timestamp. Must match supplied loanedAt in Europe/Copenhagen."""
+  loanedAtTimestamp: HistoricalLoanTimestampScalar
+
+  """
+  RFC 3339 timestamp. Must match supplied returnedAt in Europe/Copenhagen and cannot precede borrowing time.
+  """
+  returnedAtTimestamp: HistoricalLoanTimestampScalar
+
   """Agency ID for the library where the material was borrowed, when known."""
   agencyId: String
 
@@ -4802,13 +4866,13 @@ input PatronHistoricalLoanInput {
   materialId: String!
 
   """
-  Borrowing date in YYYY-MM-DD format, when known.
+  Borrowing date in Europe/Copenhagen (YYYY-MM-DD), when known.
   When both dates are supplied, this date cannot be after returnedAt.
   """
   loanedAt: Date
 
   """
-  Return date in YYYY-MM-DD format, when known.
+  Return date in Europe/Copenhagen (YYYY-MM-DD), when known.
   When both dates are supplied, this date cannot be before loanedAt.
   """
   returnedAt: Date
@@ -4866,7 +4930,13 @@ enum SetHistoricalLoanConsentStatusEnum {
   FAILED
 }
 
+type HistoricalLoanMaterial {
+  manifestation: Manifestation
+}
+
 type PatronHistoricalLoanStatusItem {
+  agency: PatronAgency
+  material: HistoricalLoanMaterial
   status: PatronLoanMutationStatusEnum!
   id: String
   materialId: String
@@ -7457,7 +7527,57 @@ type InfomediaArticle {
   html: String
 }
 
+"""A value with separate label and spine variants"""
+type ManifestationLabelText {
+  """Value for the label"""
+  label: String
+
+  """Value for the spine"""
+  spine: String
+}
+
+"""Title content with separate label and spine variants"""
+type ManifestationLabelTitle {
+  """Title content for the label"""
+  label: [String!]!
+
+  """Title content for the spine"""
+  spine: [String!]!
+}
+
+type ManifestationLabelPhysicalDescription {
+  """Attachment information"""
+  attachments: String
+
+  """Material unit information, e.g. '1 dvd-video'"""
+  materialUnits: String
+}
+
+"""Data used for printing labels for a manifestation"""
+type ManifestationLabelData {
+  """Title content formatted for the label and spine"""
+  title: ManifestationLabelTitle
+
+  """Edition information"""
+  edition: [String!]!
+
+  """Creator content for the label and spine"""
+  creatorForShelf: ManifestationLabelText
+
+  """Physical description included in the label data"""
+  physicalDescription: ManifestationLabelPhysicalDescription
+
+  """Classification content for the label and spine"""
+  classificationForShelf: ManifestationLabelText
+}
+
 type Manifestation {
+  """
+  Label data for printing labels for this manifestation.
+  Returns null if no label data exists for the manifestation.
+  """
+  labelData: ManifestationLabelData @deprecated(reason: "@draft")
+
   """
   A unique identifier for tracking user interactions with this manifestation. 
   It is generated in the response and should be included in subsequent
@@ -10103,7 +10223,7 @@ type Manifestation {
   Label data for printing labels for this manifestation.
   Returns null if no label data exists for the manifestation.
   """
-  labelData: ManifestationLabelData
+  labelData: ManifestationLabelData @deprecated(reason: "@draft")
 
   """
   A unique identifier for tracking user interactions with this manifestation. 

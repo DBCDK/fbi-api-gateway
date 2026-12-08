@@ -56,7 +56,7 @@ extend type Manifestation {
   Label data for printing labels for this manifestation.
   Returns null if no label data exists for the manifestation.
   """
-  labelData: ManifestationLabelData
+  labelData: ManifestationLabelData @deprecated(reason: "@draft")
 }
 `;
 
