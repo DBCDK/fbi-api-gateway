@@ -1,3 +1,5 @@
+import { resolveLibraryOwner } from "../../utils/resolveLibraryOwner";
+
 export const typeDef = `
 """
 Traffic-light status for an agency or branch. ON_SHELF means at least one unrestricted copy is on the shelf, ON_SHELF_RESTRICTED means copies are present but every one of them carries a loan restriction, NOT_ON_SHELF means all copies are on loan or on order, UNKNOWN means no usable availability information.
@@ -73,7 +75,15 @@ An agency's holdings for the edition, from a local-loan perspective. agencyId, s
 type PublicLibraryAgencyHoldings {
   agencyId: String!
 
+  """
+  Agency details when agencyId identifies an agency. Null when it identifies a branch.
+  """
   agency: PatronAgency
+
+  """
+  Branch details when agencyId identifies a branch. Null when it identifies an agency.
+  """
+  branch: PatronBranch
 
   """
   Copies the agency holds, whatever their availability and loan restriction. Left out for a periodical (isPeriodical).
@@ -208,10 +218,10 @@ export const resolvers = {
   },
   PublicLibraryAgencyHoldings: {
     async agency(parent, args, context) {
-      return context.datasources.getLoader("library").load({
-        agencyid: parent.agencyId,
-        limit: 50,
-      });
+      return (await resolveLibraryOwner(parent.agencyId, context)).agency;
+    },
+    async branch(parent, args, context) {
+      return (await resolveLibraryOwner(parent.agencyId, context)).branch;
     },
   },
   PublicLibraryBranchHoldings: {

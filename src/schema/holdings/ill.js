@@ -1,3 +1,5 @@
+import { resolveLibraryOwner } from "../../utils/resolveLibraryOwner";
+
 export const typeDef = `
 """
 What the agency can offer another library, derived from the ILL counts. READY_FOR_LOAN means ILL-lendable copies are on the shelf and can be dispatched now (illAvailable > 0), AVAILABLE means the agency lends the edition via ILL, but none of the lendable copies are on the shelf (illTotal > 0 and illAvailable == 0), NOT_FOR_LOAN means the agency has no copies it may lend via ILL (illTotal == 0).
@@ -25,7 +27,15 @@ An agency's copy counts for the edition, from an inter-library-loan perspective,
 type IllAgencyHoldings {
   agencyId: String!
 
+  """
+  Agency details when agencyId identifies an agency. Null when it identifies a branch.
+  """
   agency: PatronAgency
+
+  """
+  Branch details when agencyId identifies a branch. Null when it identifies an agency.
+  """
+  branch: PatronBranch
 
   """
   Copies the agency holds, total. Left out for a periodical.
@@ -151,10 +161,10 @@ export const resolvers = {
   },
   IllAgencyHoldings: {
     async agency(parent, args, context) {
-      return context.datasources.getLoader("library").load({
-        agencyid: parent.agencyId,
-        limit: 50,
-      });
+      return (await resolveLibraryOwner(parent.agencyId, context)).agency;
+    },
+    async branch(parent, args, context) {
+      return (await resolveLibraryOwner(parent.agencyId, context)).branch;
     },
   },
 };
