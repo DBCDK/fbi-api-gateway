@@ -1833,7 +1833,16 @@ An agency's copy counts for the edition, from an inter-library-loan perspective,
 """
 type IllAgencyHoldings {
   agencyId: String!
+
+  """
+  Agency details when agencyId identifies an agency. Null when it identifies a branch.
+  """
   agency: PatronAgency
+
+  """
+  Branch details when agencyId identifies a branch. Null when it identifies an agency.
+  """
+  branch: PatronBranch
 
   """Copies the agency holds, total. Left out for a periodical."""
   copyCount: Int
@@ -2003,7 +2012,16 @@ An agency's holdings for the edition, from a local-loan perspective. agencyId, s
 """
 type PublicLibraryAgencyHoldings {
   agencyId: String!
+
+  """
+  Agency details when agencyId identifies an agency. Null when it identifies a branch.
+  """
   agency: PatronAgency
+
+  """
+  Branch details when agencyId identifies a branch. Null when it identifies an agency.
+  """
+  branch: PatronBranch
 
   """
   Copies the agency holds, whatever their availability and loan restriction. Left out for a periodical (isPeriodical).
