@@ -75,7 +75,7 @@ const bibdk = {
     "creatorByViafid",
     "creatorByDisplay",
     "patron",
-    "holdings"
+    "holdings",
   ],
   denyTypes: ["MarcRecord"],
   denyFields: ["HoldingsItem.reservable", "HoldingsResponse.reservable"],
@@ -88,6 +88,7 @@ export default {
 
   studiesoeg: {
     ...bibdk,
+    denyFields: [],
   },
 
   "fbs:system": {
