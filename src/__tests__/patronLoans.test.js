@@ -1196,12 +1196,71 @@ describe("Patron historical loan consent", () => {
   });
 
   test.each([
-    ["UNDER_AGE", { birthDate: "0608", birthYear: "2011" }],
-    ["AGE_NOT_VERIFIABLE", {}],
-  ])("does not set consent when eligibility is %s", async (status, user) => {
+    [false, false],
+    [true, false],
+    [false, true],
+  ])(
+    "returns current under-age consent %s without changing it (dryRun: %s)",
+    async (consent, dryRun) => {
+      const load = jest.fn().mockResolvedValue({ consent });
+      const context = createContext(load, {
+        user: { uniqueId: "loan-user", birthDate: "0608", birthYear: "2011" },
+      });
+
+      await expect(
+        resolvers.PatronMutation.setHistoricalLoanConsent(
+          null,
+          { consent: !consent, dryRun },
+          context
+        )
+      ).resolves.toEqual({
+        status: "UNDER_AGE",
+        historicalLoanConsent: {
+          isGranted: consent,
+          canBeChanged: false,
+          status: "UNDER_AGE",
+        },
+      });
+      expect(context.datasources.getLoader).toHaveBeenCalledTimes(1);
+      expect(context.datasources.getLoader).toHaveBeenCalledWith(
+        "userDataV2GetHistoricalLoanConsent"
+      );
+      expect(load).toHaveBeenCalledWith({ accessToken });
+    }
+  );
+
+  test("reports a failed consent read while keeping the UNDER_AGE rejection", async () => {
+    const context = createContext(
+      jest.fn().mockRejectedValue(new Error("boom")),
+      {
+        user: { uniqueId: "loan-user", birthDate: "0608", birthYear: "2011" },
+      }
+    );
+
+    await expect(
+      resolvers.PatronMutation.setHistoricalLoanConsent(
+        null,
+        { consent: true },
+        context
+      )
+    ).resolves.toEqual({
+      status: "UNDER_AGE",
+      historicalLoanConsent: {
+        isGranted: null,
+        canBeChanged: false,
+        status: "FAILED",
+      },
+    });
+    expect(context.datasources.getLoader).toHaveBeenCalledTimes(1);
+    expect(context.datasources.getLoader).toHaveBeenCalledWith(
+      "userDataV2GetHistoricalLoanConsent"
+    );
+  });
+
+  test("does not set consent when age cannot be verified", async () => {
     const load = jest.fn();
     const context = createContext(load, {
-      user: { uniqueId: "loan-user", ...user },
+      user: { uniqueId: "loan-user" },
     });
 
     await expect(
@@ -1211,7 +1270,7 @@ describe("Patron historical loan consent", () => {
         context
       )
     ).resolves.toEqual({
-      status,
+      status: "AGE_NOT_VERIFIABLE",
       historicalLoanConsent: null,
     });
     expect(context.datasources.getLoader).not.toHaveBeenCalled();

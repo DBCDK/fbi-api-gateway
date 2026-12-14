@@ -138,6 +138,21 @@ function historicalLoanConsentResponse(consent, eligibility) {
   };
 }
 
+async function getHistoricalLoanConsent(context, eligibility) {
+  try {
+    const response = await context.datasources
+      .getLoader("userDataV2GetHistoricalLoanConsent")
+      .load({ accessToken: context.accessToken });
+
+    return historicalLoanConsentResponse(response?.consent, eligibility);
+  } catch (error) {
+    log.error(
+      `Failed to get historical loan consent from UserData. Message: ${error.message}`
+    );
+    return { isGranted: null, ...eligibility, status: "FAILED" };
+  }
+}
+
 function unauthenticatedHistoricalLoanConsent() {
   return {
     isGranted: null,
@@ -657,7 +672,7 @@ export const typeDef = `
         """Whether the consent update operation succeeded."""
         status: SetHistoricalLoanConsentStatusEnum!
 
-        """The updated consent state. Null when the operation was not performed or failed."""
+        """The updated consent state, or the current state when rejected with UNDER_AGE. Null for other rejected or failed operations."""
         historicalLoanConsent: PatronHistoricalLoanConsent
     }
 
@@ -849,18 +864,7 @@ export const resolvers = {
       }
 
       const eligibility = getHistoricalLoanConsentEligibility(user);
-      try {
-        const response = await context.datasources
-          .getLoader("userDataV2GetHistoricalLoanConsent")
-          .load({ accessToken });
-
-        return historicalLoanConsentResponse(response?.consent, eligibility);
-      } catch (error) {
-        log.error(
-          `Failed to get historical loan consent from UserData. Message: ${error.message}`
-        );
-        return { isGranted: null, ...eligibility, status: "FAILED" };
-      }
+      return getHistoricalLoanConsent(context, eligibility);
     },
   },
 
@@ -876,6 +880,15 @@ export const resolvers = {
       }
 
       const eligibility = getHistoricalLoanConsentEligibility(user);
+      if (eligibility.status === "UNDER_AGE") {
+        return {
+          status: eligibility.status,
+          historicalLoanConsent: await getHistoricalLoanConsent(
+            context,
+            eligibility
+          ),
+        };
+      }
       if (!eligibility.canBeChanged) {
         return {
           status: eligibility.status,

@@ -443,9 +443,8 @@ Consent status values:
 
 ### Change historical-loan consent
 
-The mutation result separates the operation status from the consent state.
-`status: OK` means the operation completed, and `historicalLoanConsent` then
-contains the resulting state.
+`status: OK` means the operation completed; `historicalLoanConsent` contains
+the resulting state.
 
 Setting `consent` to `false` withdraws consent and permanently deletes all of
 the patron's historical loans. Set `dryRun` to `true` to
@@ -480,15 +479,12 @@ Consent mutation operation statuses:
 
 <DescribeEnum name="SetHistoricalLoanConsentStatusEnum" />
 
-When an update cannot be performed, `historicalLoanConsent` is null and the
-outer status explains why:
-
-```json
-{
-  "status": "AGE_NOT_VERIFIABLE",
-  "historicalLoanConsent": null
-}
-```
+For `UNDER_AGE`, including dry runs, `historicalLoanConsent` contains the current
+stored consent with `canBeChanged: false` and `status: UNDER_AGE`. If retrieval
+fails, its `isGranted` is null and its status is `FAILED`; the outer status remains
+`UNDER_AGE`. Other rejected or failed updates return `historicalLoanConsent: null`.
+`AGE_NOT_VERIFIABLE` means there is not enough valid user data to determine the
+patron's age. Missing user data may be due to the client configuration.
 
 ## Historical loans
 

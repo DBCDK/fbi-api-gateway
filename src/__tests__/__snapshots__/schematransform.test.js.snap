@@ -4964,7 +4964,7 @@ type SetHistoricalLoanConsentResponse {
   status: SetHistoricalLoanConsentStatusEnum!
 
   """
-  The updated consent state. Null when the operation was not performed or failed.
+  The updated consent state, or the current state when rejected with UNDER_AGE. Null for other rejected or failed operations.
   """
   historicalLoanConsent: PatronHistoricalLoanConsent
 }
