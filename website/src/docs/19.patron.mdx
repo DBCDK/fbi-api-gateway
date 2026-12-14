@@ -322,9 +322,15 @@ Per-item bookmark mutation statuses:
 ## Current loans
 
 Current loans are fetched live from OpenUserStatus. They can be filtered by
-`ACTIVE` or `OVERDUE`, sorted by due date or title, and paginated. A loan is
+`ACTIVE` or `OVERDUE`, sorted by due date, title or creator, and paginated. A loan is
 considered overdue when its due date is before the current date in the
 `Europe/Copenhagen` timezone.
+
+Use `filters.status` to filter by loan status and `filters.workId` to return all
+loans for a work, without deduplication. `hitcount` counts matching loans before
+pagination. Sorting defaults to `DUEDATE_ASC`, with missing values placed last.
+The legacy `status` argument is still supported; `filters.status` takes precedence
+when supplied.
 
 Loan status values:
 
@@ -337,14 +343,14 @@ Loan sorting values:
 <InlineGraphiQL
   query={`
     query Example_PatronCurrentLoans(
-      $status: PatronLoanStatusEnum
+      $filters: CurrentLoanFilterInput
       $orderBy: OrderLoansByEnum
       $offset: Int
       $limit: PaginationLimitScalar
     ) {
       patron {
         currentLoans(
-          status: $status
+          filters: $filters
           orderBy: $orderBy
           offset: $offset
           limit: $limit
@@ -353,6 +359,7 @@ Loan sorting values:
           status
           items {
             id
+            materialId
             dueDate
             status
             account {
@@ -400,7 +407,7 @@ Loan sorting values:
     }
   `}
   variables={{
-    status: "ACTIVE",
+    filters: { status: "ACTIVE" },
     orderBy: "DUEDATE_ASC",
     offset: 0,
     limit: 10,
@@ -436,9 +443,8 @@ Consent status values:
 
 ### Change historical-loan consent
 
-The mutation result separates the operation status from the consent state.
-`status: OK` means the operation completed, and `historicalLoanConsent` then
-contains the resulting state.
+`status: OK` means the operation completed; `historicalLoanConsent` contains
+the resulting state.
 
 Setting `consent` to `false` withdraws consent and permanently deletes all of
 the patron's historical loans. Set `dryRun` to `true` to
@@ -473,15 +479,12 @@ Consent mutation operation statuses:
 
 <DescribeEnum name="SetHistoricalLoanConsentStatusEnum" />
 
-When an update cannot be performed, `historicalLoanConsent` is null and the
-outer status explains why:
-
-```json
-{
-  "status": "AGE_NOT_VERIFIABLE",
-  "historicalLoanConsent": null
-}
-```
+For `UNDER_AGE`, including dry runs, `historicalLoanConsent` contains the current
+stored consent with `canBeChanged: false` and `status: UNDER_AGE`. If retrieval
+fails, its `isGranted` is null and its status is `FAILED`; the outer status remains
+`UNDER_AGE`. Other rejected or failed updates return `historicalLoanConsent: null`.
+`AGE_NOT_VERIFIABLE` means there is not enough valid user data to determine the
+patron's age. Missing user data may be due to the client configuration.
 
 ## Historical loans
 
@@ -519,6 +522,7 @@ If consent has not been granted, the collection has no items and returns
             id
             materialId
             application
+            isManuallyCreated
             loanedAt
             loanedAtTimestamp
             returnedAt
@@ -573,6 +577,9 @@ If consent has not been granted, the collection has no items and returns
 
 Use `filters` to filter by `applications` and/or `workId`.
 `orderBy` defaults to `RETURNEDAT_DESC`.
+
+Select `isManuallyCreated` to identify manually added loans. It is true when
+UserData reports the source as `"MANUAL"`, and false for other or missing sources.
 
 Select `facets` for application counts: `key` is the application code and `score`
 is the number of loans. Counts respect `workId`, but ignore the application

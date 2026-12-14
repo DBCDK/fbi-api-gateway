@@ -4368,7 +4368,15 @@ type Patron {
   blocked: Boolean!
 
   """Retrieves current loans live from OpenUserStatus."""
-  currentLoans(orderBy: OrderLoansByEnum, status: PatronLoanStatusEnum, offset: Int, limit: PaginationLimitScalar): PatronCurrentLoans! @deprecated(reason: "@draft")
+  currentLoans(
+    filters: CurrentLoanFilterInput
+    orderBy: OrderLoansByEnum
+
+    """Legacy status filter. filters.status takes precedence when supplied."""
+    status: PatronLoanStatusEnum
+    offset: Int
+    limit: PaginationLimitScalar
+  ): PatronCurrentLoans! @deprecated(reason: "@draft")
 
   """Retrieves historical loans stored in UserData."""
   historicalLoans(filters: HistoricalLoanFilterInput, orderBy: OrderHistoricalLoansByEnum, offset: Int, limit: PaginationLimitScalar): PatronHistoricalLoans!
@@ -4736,19 +4744,35 @@ enum BookmarksStatusEnum {
 scalar HistoricalLoanTimestampScalar
 
 type PatronCurrentLoans {
-  """The total number of current loans before filtering and pagination."""
+  """The total number of matching current loans before pagination."""
   hitcount: Int!
 
   """The overall status of the current-loan lookup."""
   status: PatronLoansOverallStatusEnum!
 
-  """Current loans for the requested page."""
+  """
+  Current loans in the requested order; defaults to DUEDATE_ASC.
+  Missing sort values are placed last.
+  """
   items: [CurrentLoan!]!
+}
+
+input CurrentLoanFilterInput {
+  """Return loans with this status. Omit for all statuses."""
+  status: PatronLoanStatusEnum
+
+  """Return every loan associated with this work, without deduplication."""
+  workId: String
 }
 
 type CurrentLoan {
   """Identifier assigned to the loan by the library system."""
   id: String!
+
+  """
+  Original material identifier reported by OpenUserStatus, even when the material can no longer be resolved.
+  """
+  materialId: String
 
   """Due date reported by OpenUserStatus."""
   dueDate: DateTime!
@@ -4833,6 +4857,11 @@ type HistoricalLoan {
 
   """The application associated with the historical loan, when known."""
   application: String
+
+  """
+  Whether the loan was manually created. False when the source is missing.
+  """
+  isManuallyCreated: Boolean!
 
   """Precise borrowing time in UTC, when known."""
   loanedAtTimestamp: DateTime
@@ -4935,7 +4964,7 @@ type SetHistoricalLoanConsentResponse {
   status: SetHistoricalLoanConsentStatusEnum!
 
   """
-  The updated consent state. Null when the operation was not performed or failed.
+  The updated consent state, or the current state when rejected with UNDER_AGE. Null for other rejected or failed operations.
   """
   historicalLoanConsent: PatronHistoricalLoanConsent
 }
@@ -4990,6 +5019,8 @@ enum OrderLoansByEnum {
   DUEDATE_DESC
   TITLE_ASC
   TITLE_DESC
+  CREATOR_ASC
+  CREATOR_DESC
 }
 
 type PeriodicalSnapshot {
