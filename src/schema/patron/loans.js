@@ -138,6 +138,21 @@ function historicalLoanConsentResponse(consent, eligibility) {
   };
 }
 
+async function getHistoricalLoanConsent(context, eligibility) {
+  try {
+    const response = await context.datasources
+      .getLoader("userDataV2GetHistoricalLoanConsent")
+      .load({ accessToken: context.accessToken });
+
+    return historicalLoanConsentResponse(response?.consent, eligibility);
+  } catch (error) {
+    log.error(
+      `Failed to get historical loan consent from UserData. Message: ${error.message}`
+    );
+    return { isGranted: null, ...eligibility, status: "FAILED" };
+  }
+}
+
 function unauthenticatedHistoricalLoanConsent() {
   return {
     isGranted: null,
@@ -210,19 +225,25 @@ function getCurrentLoansPage(loans, { orderBy, status, offset, limit }) {
   const filteredItems = loans.filter(
     (item) => !status || getCurrentLoanStatus(item) === status
   );
+  let sortField = "dueDate";
+
+  if (orderBy?.startsWith("TITLE_")) {
+    sortField = "title";
+  } else if (orderBy?.startsWith("CREATOR_")) {
+    sortField = "creator";
+  }
+  const direction = orderBy?.endsWith("_DESC") ? -1 : 1;
   const sortedItems = [...filteredItems].sort((a, b) => {
-    switch (orderBy) {
-      case "DUEDATE_ASC":
-        return new Date(a.dueDate) - new Date(b.dueDate);
-      case "DUEDATE_DESC":
-        return new Date(b.dueDate) - new Date(a.dueDate);
-      case "TITLE_ASC":
-        return (a.title || "").localeCompare(b.title || "", "da");
-      case "TITLE_DESC":
-        return (b.title || "").localeCompare(a.title || "", "da");
-      default:
-        return new Date(a.dueDate) - new Date(b.dueDate);
+    const left = a[sortField];
+    const right = b[sortField];
+    if (!left || !right) {
+      return left ? -1 : right ? 1 : 0;
     }
+    const comparison =
+      sortField === "dueDate"
+        ? new Date(left) - new Date(right)
+        : left.localeCompare(right, "da");
+    return direction * comparison;
   });
 
   return {
@@ -366,7 +387,9 @@ export const typeDef = `
         Retrieves current loans live from OpenUserStatus.
         """
         currentLoans(
+          filters: CurrentLoanFilterInput
           orderBy: OrderLoansByEnum
+          """Legacy status filter. filters.status takes precedence when supplied."""
           status: PatronLoanStatusEnum
           offset: Int
           limit: PaginationLimitScalar
@@ -417,7 +440,7 @@ export const typeDef = `
 
     type PatronCurrentLoans {
         """
-        The total number of current loans before filtering and pagination.
+        The total number of matching current loans before pagination.
         """
         hitcount: Int!
 
@@ -427,9 +450,18 @@ export const typeDef = `
         status: PatronLoansOverallStatusEnum!
 
         """
-        Current loans for the requested page.
+        Current loans in the requested order; defaults to DUEDATE_ASC.
+        Missing sort values are placed last.
         """
         items: [CurrentLoan!]!
+    }
+
+    input CurrentLoanFilterInput {
+        """Return loans with this status. Omit for all statuses."""
+        status: PatronLoanStatusEnum
+
+        """Return every loan associated with this work, without deduplication."""
+        workId: String
     }
 
     type CurrentLoan {
@@ -437,6 +469,11 @@ export const typeDef = `
         Identifier assigned to the loan by the library system.
         """
         id: String!
+
+        """
+        Original material identifier reported by OpenUserStatus, even when the material can no longer be resolved.
+        """
+        materialId: String
 
         """
         Due date reported by OpenUserStatus.
@@ -531,6 +568,9 @@ export const typeDef = `
 
         """The application associated with the historical loan, when known."""
         application: String
+
+        """Whether the loan was manually created. False when the source is missing."""
+        isManuallyCreated: Boolean!
 
         """Precise borrowing time in UTC, when known."""
         loanedAtTimestamp: DateTimeScalar
@@ -634,7 +674,7 @@ export const typeDef = `
         """Whether the consent update operation succeeded."""
         status: SetHistoricalLoanConsentStatusEnum!
 
-        """The updated consent state. Null when the operation was not performed or failed."""
+        """The updated consent state, or the current state when rejected with UNDER_AGE. Null for other rejected or failed operations."""
         historicalLoanConsent: PatronHistoricalLoanConsent
     }
 
@@ -688,6 +728,8 @@ export const typeDef = `
         DUEDATE_DESC
         TITLE_ASC
         TITLE_DESC
+        CREATOR_ASC
+        CREATOR_DESC
     }
 `;
 
@@ -695,7 +737,13 @@ export const resolvers = {
   Patron: {
     async currentLoans(parent, args, context, info) {
       const user = context?.user;
-      const { orderBy = "DUEDATE_ASC", status, offset = 0, limit = 10 } = args;
+      const {
+        filters,
+        orderBy = "DUEDATE_ASC",
+        status,
+        offset = 0,
+        limit = 10,
+      } = args;
 
       if (!user) {
         return {
@@ -709,6 +757,10 @@ export const resolvers = {
         throw badUserInput("offset must be greater than or equal to 0");
       }
 
+      if (filters?.workId != null && !isWorkId(filters.workId)) {
+        throw badUserInput("filters.workId must be a valid work ID");
+      }
+
       try {
         const userInfoAccounts = filterDuplicateAgencies(user?.agencies);
         const response = await context.datasources.getLoader("loans").load({
@@ -716,9 +768,24 @@ export const resolvers = {
           accessToken: context.accessToken,
         });
 
-        const page = getCurrentLoansPage(response?.result || [], {
+        let loans = response?.result || [];
+        if (filters?.workId != null) {
+          const workIds = await Promise.all(
+            loans.map((loan) =>
+              loan.titleId
+                ? context.datasources.getLoader("faustToWorkId").load({
+                    faust: loan.titleId,
+                    profile: context.profile,
+                  })
+                : null
+            )
+          );
+          loans = loans.filter((loan, index) => workIds[index] === filters.workId);
+        }
+
+        const page = getCurrentLoansPage(loans, {
           orderBy,
-          status,
+          status: filters?.status ?? status,
           offset,
           limit,
         });
@@ -799,18 +866,7 @@ export const resolvers = {
       }
 
       const eligibility = getHistoricalLoanConsentEligibility(user);
-      try {
-        const response = await context.datasources
-          .getLoader("userDataV2GetHistoricalLoanConsent")
-          .load({ accessToken });
-
-        return historicalLoanConsentResponse(response?.consent, eligibility);
-      } catch (error) {
-        log.error(
-          `Failed to get historical loan consent from UserData. Message: ${error.message}`
-        );
-        return { isGranted: null, ...eligibility, status: "FAILED" };
-      }
+      return getHistoricalLoanConsent(context, eligibility);
     },
   },
 
@@ -826,6 +882,15 @@ export const resolvers = {
       }
 
       const eligibility = getHistoricalLoanConsentEligibility(user);
+      if (eligibility.status === "UNDER_AGE") {
+        return {
+          status: eligibility.status,
+          historicalLoanConsent: await getHistoricalLoanConsent(
+            context,
+            eligibility
+          ),
+        };
+      }
       if (!eligibility.canBeChanged) {
         return {
           status: eligibility.status,
@@ -1067,6 +1132,9 @@ export const resolvers = {
   },
 
   CurrentLoan: {
+    materialId(parent) {
+      return parent?.titleId || null;
+    },
     id(parent) {
       return parent?.loanId || null;
     },
@@ -1146,6 +1214,9 @@ export const resolvers = {
     },
   },
   HistoricalLoan: {
+    isManuallyCreated(parent) {
+      return parent?.source === "MANUAL";
+    },
     application(parent) {
       return parent?.applicationName ?? null;
     },
