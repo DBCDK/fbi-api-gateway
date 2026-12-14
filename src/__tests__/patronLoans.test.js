@@ -186,15 +186,103 @@ describe("Patron current loans", () => {
     });
   });
 
-  test("current-loan fields preserve legacy mappings", () => {
-    expect(resolvers.CurrentLoan.id({ loanId: "5478268693" })).toBe(
-      "5478268693"
+  test("work and status filters precede pagination and preserve duplicate loans", async () => {
+    const workId = "work-of:870970-basis:23424916";
+    const loans = [
+      { loanId: "1", titleId: "23424916", dueDate: "2026-07-28" },
+      { loanId: "2", titleId: "23424916", dueDate: "2026-07-29" },
+      { loanId: "3", titleId: "23424916", dueDate: "2026-07-20" },
+      { loanId: "4", titleId: "12345678", dueDate: "2026-07-28" },
+      { loanId: "5", dueDate: "2026-07-28" },
+    ];
+    const workLoad = jest.fn(({ faust }) =>
+      Promise.resolve(faust === "23424916" ? workId : null),
     );
+    const context = createContext(jest.fn(), {
+      profile: { agency: "710100", name: "test" },
+      datasources: {
+        getLoader: jest.fn((name) => ({
+          load:
+            name === "faustToWorkId"
+              ? workLoad
+              : jest.fn().mockResolvedValue({ status: true, result: loans }),
+        })),
+      },
+    });
+    await expect(
+      resolvers.Patron.currentLoans(
+        null,
+        {
+          filters: { workId, status: "ACTIVE" },
+          status: "OVERDUE",
+          offset: 1,
+          limit: 1,
+        },
+        context,
+      ),
+    ).resolves.toEqual({ hitcount: 2, items: [loans[1]], status: "OK" });
+    expect(workLoad).toHaveBeenCalledWith({
+      faust: "23424916",
+      profile: context.profile,
+    });
+    expect(workLoad).toHaveBeenCalledTimes(4);
+  });
+
+  test("rejects an invalid work filter before loading loans", async () => {
+    const context = createContext(jest.fn());
+    await expect(
+      resolvers.Patron.currentLoans(
+        null,
+        { filters: { workId: "invalid" } },
+        context,
+      ),
+    ).rejects.toMatchObject({ extensions: { code: "BAD_USER_INPUT" } });
+    expect(context.datasources.getLoader).not.toHaveBeenCalled();
+  });
+
+  test.each([
+    ["CREATOR_ASC", ["2", "1", "3"]],
+    ["CREATOR_DESC", ["1", "2", "3"]],
+    ["TITLE_ASC", ["2", "1", "3"]],
+    ["TITLE_DESC", ["1", "2", "3"]],
+    ["DUEDATE_ASC", ["2", "1", "3"]],
+    ["DUEDATE_DESC", ["1", "2", "3"]],
+  ])("%s sorts with missing values last", async (orderBy, expectedIds) => {
+    const context = createContext(
+      jest.fn().mockResolvedValue({
+        status: true,
+        result: [
+          { loanId: "3" },
+          { loanId: "1", creator: "Zulu", title: "Zulu", dueDate: "2026-07-29" },
+          {
+            loanId: "2",
+            creator: "Alpha",
+            title: "Alpha",
+            dueDate: "2026-07-28",
+          },
+        ],
+      }),
+    );
+    const result = await resolvers.Patron.currentLoans(
+      null,
+      { orderBy },
+      context,
+    );
+    expect(result.items.map((loan) => loan.loanId)).toEqual(expectedIds);
+    expect(context.datasources.getLoader).toHaveBeenCalledTimes(1);
+  });
+
+  test("current-loan fields preserve legacy mappings", () => {
+    expect(resolvers.CurrentLoan.materialId({ titleId: "142526328" })).toBe(
+      "142526328",
+    );
+    expect(resolvers.CurrentLoan.materialId({})).toBeNull();
+    expect(resolvers.CurrentLoan.id({ loanId: "5478268693" })).toBe("5478268693");
     expect(resolvers.CurrentLoan.status({ dueDate: "2026-07-20" })).toBe(
-      "OVERDUE"
+      "OVERDUE",
     );
     expect(resolvers.CurrentLoan.status({ dueDate: "2026-07-28" })).toBe(
-      "ACTIVE"
+      "ACTIVE",
     );
     expect(
       resolvers.CurrentLoan.snapshot({
@@ -202,7 +290,7 @@ describe("Patron current loans", () => {
         title: "Brandmand",
         creator: "Lunter, Federico van",
         materialType: "Billedbog",
-      })
+      }),
     ).toEqual({
       _sourceFaust: "142526328",
       title: "Brandmand",
@@ -556,6 +644,15 @@ describe("Patron historical loans", () => {
       ).toBeNull();
     }
   );
+
+  test.each([
+    ["MANUAL", true],
+    ["OTHER", false],
+    [null, false],
+    [undefined, false],
+  ])("manual creation flag for source %s is %s", (source, expected) => {
+    expect(resolvers.HistoricalLoan.isManuallyCreated({ source })).toBe(expected);
+  });
 
   test.each(["BIBLO", null, undefined])(
     "exposes applicationName %s as application",
