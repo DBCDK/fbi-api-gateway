@@ -225,11 +225,13 @@ function getCurrentLoansPage(loans, { orderBy, status, offset, limit }) {
   const filteredItems = loans.filter(
     (item) => !status || getCurrentLoanStatus(item) === status
   );
-  const sortField = orderBy?.startsWith("TITLE_")
-    ? "title"
-    : orderBy?.startsWith("CREATOR_")
-      ? "creator"
-      : "dueDate";
+  let sortField = "dueDate";
+
+  if (orderBy?.startsWith("TITLE_")) {
+    sortField = "title";
+  } else if (orderBy?.startsWith("CREATOR_")) {
+    sortField = "creator";
+  }
   const direction = orderBy?.endsWith("_DESC") ? -1 : 1;
   const sortedItems = [...filteredItems].sort((a, b) => {
     const left = a[sortField];
