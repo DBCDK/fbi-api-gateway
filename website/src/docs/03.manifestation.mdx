@@ -102,7 +102,7 @@ Access may be one of the following types:
 - `AccessUrl`: Returns a url to an online media, where the article e.g. can be read.
 - `Ereol`: Returns a url to the manifestation on ereolen.dk.
 - `InterLibraryLoan`: Returns true if the manifestation is part of the ILL (the internal library loaner service)
-- `InfomediaService`: Returns an article id. This id can be used to fetch the article via the InfomediaService.
+- `InfomediaService`: Returns an article id. This id can be used to fetch the article via the [Retriever](#h1-retriever) service.
 - `RetrieverService`: Returns a document id. This id can be used to fetch the article via the [Retriever](#h1-retriever) service.
 - `DigitalArticleService`: Returns an ISSN to the article which can be used to order a digital copy of the
   article via “Digital Article Service”.
@@ -146,9 +146,7 @@ Access may be one of the following types:
 />
 
 If a RetrieverService or InfomediaService entry is presented, the id can be used to fetch
-the article through [Retriever](#h1-retriever) or [Infomedia](#h1-infomedia).
-
-**Transition period:** While Infomedia is being replaced by Retriever, article IDs are interchangeable. An Infomedia ID works with `retriever`, and a Retriever document ID works with `infomedia`. New integrations should use `retriever`; `infomedia` will be removed once all clients have migrated.
+the article through [Retriever](#h1-retriever).
 
 <InlineGraphiQL
   query={`query($pid: [String!]!) {
