@@ -14,7 +14,6 @@ const defaultSettings = {
     "localSuggest",
     "recommend",
     "recommendations",
-    "infomedia",
     "retriever",
     "refWorks",
     "ris",
