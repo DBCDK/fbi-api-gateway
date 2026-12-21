@@ -26,6 +26,8 @@ const CULR_DATA_SYNC_BRANCH_IDS = [
   "820050", // Aalborg Universitetsbibliotek
   "820051", // Aalborg Universitetsbibliotek Esbjerg
   "820052", // Aalborg Universitetsbibliotek København
+  "820055", // Aalborg Universitetsbibliotek, Aalborg
+  "851510", // Aalborg Universitetshospital. Medicinsk Bibliotek
   "830080", // Det Kongelige Akademi - Bibliotek
 
   "872050", // Støvring Gymnasium
