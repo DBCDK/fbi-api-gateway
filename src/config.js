@@ -174,6 +174,12 @@ export default {
       prefix: process.env.CICERO_URL_PREFIX || "cicero-1",
       teamLabel: "febib",
     },
+    wedobooks: {
+      url: process.env.WEDOBOOKS_URL || "https://biblio-adapter.dbc.dk",
+      ttl: process.env.WEDOBOOKS_URL_TIME_TO_LIVE_SECONDS || 5,
+      prefix: process.env.WEDOBOOKS_URL_PREFIX || "wedobooks-samples-1",
+      teamLabel: "febib",
+    },
     publizon: {
       url: process.env.PUBLIZON_URL || "https://pubhub-openplatform.dbc.dk",
       ttl: process.env.PUBLIZON_URL_TIME_TO_LIVE_SECONDS || 5,

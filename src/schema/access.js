@@ -1,6 +1,5 @@
 import { resolveAccess } from "../utils/access";
 import { isTypeRequested } from "../utils/graphQLQueryTools";
-import { extFromUrl, forceHttpsAndStripQa } from "../utils/publizon";
 
 export const typeDef = `
 enum AccessTypeCodeEnum {
@@ -181,46 +180,31 @@ export const resolvers = {
 
       return url + id;
     },
-    // Normalization:
-    // - remove .qa. subdomain
-    // - force https
-    // - override format from file extension (fallback to API format)
     async sample(parent, args, context, info) {
-      const product = await context.datasources
-        .getLoader("products")
+      const sample = await context.datasources
+        .getLoader("wedobooksSamples")
         .load({ isbn: parent?.isbn });
 
-      // Clean and force https
-      return forceHttpsAndStripQa(product?.sampleUri) || "";
+      console.log("sample", sample);
+
+      // Preserve the signed URL exactly as returned by the adapter.
+      return sample?.sample_url || "";
     },
 
     async format(parent, args, context, info) {
-      const product = await context.datasources
-        .getLoader("products")
+      const sample = await context.datasources
+        .getLoader("wedobooksSamples")
         .load({ isbn: parent?.isbn });
 
-      // try to get format from file extension first
-      const fromExt = extFromUrl(product?.sampleUri);
-      if (fromExt) return fromExt; // fx 'epub' eller 'mp3'
-
-      // fallback to API format
-      return product?.format?.toLowerCase?.() ?? null;
+      return sample?.format ?? null;
     },
 
-    async fileSizeInBytes(parent, args, context, info) {
-      const product = await context.datasources
-        .getLoader("products")
-        .load({ isbn: parent?.isbn });
-
-      return product?.fileSizeInBytes ?? null;
+    fileSizeInBytes() {
+      return null;
     },
 
-    async durationInSeconds(parent, args, context, info) {
-      const product = await context.datasources
-        .getLoader("products")
-        .load({ isbn: parent?.isbn });
-
-      return product?.durationInSeconds ?? null;
+    durationInSeconds() {
+      return null;
     },
   },
 };
