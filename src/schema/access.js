@@ -185,6 +185,8 @@ export const resolvers = {
         .getLoader("wedobooksSamples")
         .load({ isbn: parent?.isbn });
 
+      console.log("sample", sample);
+
       // Preserve the signed URL exactly as returned by the adapter.
       return sample?.sample_url || "";
     },
