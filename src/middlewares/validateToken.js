@@ -1,5 +1,6 @@
 import { log } from "dbc-node-logger";
-import { getOperationAST, parse } from "graphql";
+import { getOperationAST } from "graphql";
+import { parseGraphqlQuery } from "../utils/parseGraphqlQuery";
 
 function isIntrospectionQuery(operation) {
   return operation.selectionSet.selections.every((selection) => {
@@ -15,7 +16,7 @@ export async function validateToken(req, res, next) {
   // Get graphQL params
   try {
     const graphQLParams = req.body;
-    const document = parse(graphQLParams.query);
+    const document = parseGraphqlQuery(graphQLParams.query);
     const ast = getOperationAST(document);
     req.operationName = ast?.kind === "OperationDefinition" && ast?.name?.value;
 

@@ -1,5 +1,6 @@
 import { log } from "dbc-node-logger";
-import { parse, GraphQLError } from "graphql";
+import { GraphQLError } from "graphql";
+import { parseGraphqlQuery } from "./parseGraphqlQuery";
 
 import queryComplexity, {
   getComplexity,
@@ -35,7 +36,7 @@ export function buildQueryComplexity({
     ],
     schema,
     maximumComplexity: COMPLEXITY_LIMIT,
-    query: parse(query),
+    query: parseGraphqlQuery(query),
     variables,
     createError: (max, actual) => {
       return new GraphQLError(

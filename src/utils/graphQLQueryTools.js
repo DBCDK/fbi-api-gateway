@@ -1,5 +1,6 @@
-import { getNamedType, parse } from "graphql";
+import { getNamedType } from "graphql";
 import { collectFields } from "graphql/execution/execute";
+import { parseGraphqlQuery } from "./parseGraphqlQuery";
 
 /** Check immediate fields using GraphQL's fragment and directive semantics. */
 export function isFieldRequested(info, fieldName) {
@@ -130,7 +131,7 @@ export function isTypeRequested(info, typeName) {
  * // }
  */
 export function findAliasesAndArgs(query, variables = {}) {
-  const ast = parse(query);
+  const ast = parseGraphqlQuery(query);
   const aliasMap = {};
   const fragmentDefinitions = {};
 

@@ -9,6 +9,7 @@ import {
 } from "../utils/complexity";
 import { getExecutableSchema } from "../schemaLoader";
 import hasExternalRequest from "../utils/externalRequest";
+import { parseGraphqlQuery } from "../utils/parseGraphqlQuery";
 
 import isFastLaneQuery, { getFastLane } from "../middlewares/fastLane";
 import { log } from "dbc-node-logger";
@@ -72,6 +73,7 @@ export async function resolveGraphQLQuery(req, res, next) {
 
   const handler = createHandler({
     schema,
+    parse: parseGraphqlQuery,
     validationRules: [
       validateQueryComplexity({ query, variables, maxQueryComplexity }),
     ],

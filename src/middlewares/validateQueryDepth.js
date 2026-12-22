@@ -1,5 +1,4 @@
-import { parse } from "graphql";
-
+import { parseGraphqlQuery } from "../utils/parseGraphqlQuery";
 import { validateQueryDepth } from "../utils/depth";
 
 /**
@@ -9,7 +8,7 @@ export async function validateDepth(req, res, next) {
   const { query } = req.body;
   try {
     // Parse queryen til en AST
-    const ast = parse(query);
+    const ast = parseGraphqlQuery(query);
 
     // Find root-operationen (query/mutation/subscription)
     const node = ast.definitions.find(
