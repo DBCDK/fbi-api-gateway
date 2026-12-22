@@ -24,6 +24,7 @@ const defaultSettings = {
     "series",
     "universe",
     "mood",
+    "semanticSearch",
   ],
   denyTypes: [
     "CheckOrderPolicy",
@@ -56,7 +57,6 @@ const bibdk = {
     "localizations",
     "localizationsWithHoldings",
     "inspiration",
-    "semanticSearch",
     "orderStatus",
     "test",
     "user",
@@ -117,7 +117,6 @@ export default {
   ddbcms: {
     allowRootFields: [
       ...defaultSettings.allowRootFields,
-      "semanticSearch",
       "submitOrder",
       "patron",
     ],

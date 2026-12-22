@@ -27,6 +27,7 @@ exports[`Permissions Empty gateway object in smaug configuration gives default p
     "series",
     "universe",
     "mood",
+    "semanticSearch",
   ],
   "denyFields": [
     "HoldingsItem.reservable",
@@ -137,6 +138,7 @@ exports[`Permissions Unknown role from gateway object in smaug configuration giv
     "series",
     "universe",
     "mood",
+    "semanticSearch",
   ],
   "denyFields": [
     "HoldingsItem.reservable",
@@ -192,6 +194,7 @@ exports[`Permissions no gateway object in smaug configuration gives default perm
     "series",
     "universe",
     "mood",
+    "semanticSearch",
   ],
   "denyFields": [
     "HoldingsItem.reservable",
