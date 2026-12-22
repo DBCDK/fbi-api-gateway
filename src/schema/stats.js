@@ -3,7 +3,8 @@
  *
  */
 
-const { parse, visit, isLeafType } = require("graphql");
+const { visit, isLeafType } = require("graphql");
+const { parseGraphqlQuery } = require("../utils/parseGraphqlQuery");
 
 export const typeDef = `
 type FieldStat {
@@ -40,7 +41,7 @@ extend type Query {
  * @returns
  */
 function getFieldPaths(typeMap, query, res, count) {
-  const ast = parse(query);
+  const ast = parseGraphqlQuery(query);
   let stack = [];
   let namedType;
   // Visit nodes of the parsed query
