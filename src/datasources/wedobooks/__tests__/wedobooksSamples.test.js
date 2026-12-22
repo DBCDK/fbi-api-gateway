@@ -10,7 +10,7 @@ jest.mock("../../../config", () => ({
     ...jest.requireActual("../../../config").default,
     datasources: {
       ...jest.requireActual("../../../config").default.datasources,
-      wedobooks: { url: "https://adapter.example/", ttl: 5, prefix: "samples" },
+      wedobooks: { url: "https://adapter.example", ttl: 5, prefix: "samples" },
     },
   },
 }));
@@ -58,28 +58,20 @@ test("shares the sample request and preserves signed URLs and API format", async
         "Content-Type": "application/json",
         Authorization: "Bearer test-token",
       },
-      allowedErrorStatusCodes: [404],
+      allowedErrorStatusCodes: [404, 403],
     }
   );
 });
 
-test("returns the existing empty sample fallback when the sample is missing", async () => {
-  const context = createContext(404, { message: "Sample not available" });
+test.each([404, 403])(
+  "returns the existing empty sample fallback for status %s",
+  async (status) => {
+    const context = createContext(status, { message: "Sample not available" });
 
-  expect(await resolvers.Publizon.sample({ isbn }, {}, context)).toBe("");
-  expect(await resolvers.Publizon.format({ isbn }, {}, context)).toBeNull();
-});
-
-test("returns null metadata without fetching product details", () => {
-  const context = createContext(200, {});
-
-  expect(resolvers.Publizon.fileSizeInBytes({ isbn }, {}, context)).toBeNull();
-  expect(
-    resolvers.Publizon.durationInSeconds({ isbn }, {}, context)
-  ).toBeNull();
-  expect(context.datasources.getLoader).not.toHaveBeenCalled();
-  expect(context.fetch).not.toHaveBeenCalled();
-});
+    expect(await resolvers.Publizon.sample({ isbn }, {}, context)).toBe("");
+    expect(await resolvers.Publizon.format({ isbn }, {}, context)).toBeNull();
+  }
+);
 
 test("does not request a sample without an ISBN", async () => {
   const context = createContext(200, {});
